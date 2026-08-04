@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verifikasi Akses Premium</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #0f1220;
+    --card: #171b2e;
+    --text: #eef0f7;
+    --muted: #9aa0b4;
+    --accent: #4f8cff;
+    --accent-2: #33d69f;
+    --ring-bg: #262b45;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f2f4fb;
+      --card: #ffffff;
+      --text: #171b2e;
+      --muted: #5c6178;
+      --accent: #3d6fe0;
+      --accent-2: #17a97a;
+      --ring-bg: #e3e7f5;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100%;
+  }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .card {
+    width: 100%;
+    max-width: 420px;
+    background: var(--card);
+    border-radius: 20px;
+    padding: 32px 24px;
+    text-align: center;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+  }
+  h1 {
+    font-size: 20px;
+    margin: 0 0 8px;
+  }
+  p.desc {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+    margin: 0 0 28px;
+  }
+  .ring {
+    position: relative;
+    width: 140px;
+    height: 140px;
+    margin: 0 auto 24px;
+  }
+  .ring svg { transform: rotate(-90deg); }
+  .ring circle {
+    fill: none;
+    stroke-width: 10;
+  }
+  .ring .bg { stroke: var(--ring-bg); }
+  .ring .fg {
+    stroke: var(--accent);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear;
+  }
+  .ring .count {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 34px;
+    font-weight: 700;
+  }
+  .status {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 24px;
+    min-height: 18px;
+  }
+  #ad-slot {
+    margin: 0 0 24px;
+    min-height: 0;
+  }
+  .btn {
+    display: block;
+    width: 100%;
+    padding: 14px;
+    border-radius: 12px;
+    border: none;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    background: var(--ring-bg);
+    color: var(--muted);
+    pointer-events: none;
+    transition: background 0.3s, color 0.3s;
+  }
+  .btn.ready {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff;
+    pointer-events: auto;
+  }
+  .error {
+    color: #ff6b6b;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+
+<div class="card" id="app">
+  <h1>Verifikasi Akses Premium</h1>
+  <p class="desc">Tunggu sebentar sampai hitungan selesai, lalu kamu otomatis diarahkan kembali ke Telegram dengan akses premium.</p>
+
+  <div class="ring">
+    <svg width="140" height="140">
+      <circle class="bg" cx="70" cy="70" r="60"></circle>
+      <circle class="fg" id="ringFg" cx="70" cy="70" r="60"></circle>
+    </svg>
+    <div class="count" id="countText">--</div>
+  </div>
+
+  <div class="status" id="statusText">Memuat...</div>
+
+  <!-- Tempatkan konten/iklan tambahan di sini kalau perlu -->
+  <div id="ad-slot"></div>
+
+  <a class="btn" id="continueBtn" href="#">Lanjutkan ke Telegram</a>
+</div>
+
+<script>
+(function () {
+  var params = new URLSearchParams(window.location.search);
+  var token = params.get('token');
+  var bot = params.get('bot');
+  var wait = parseInt(params.get('wait'), 10);
+  if (!wait || wait < 1) wait = 60;
+
+  var app = document.getElementById('app');
+  var statusText = document.getElementById('statusText');
+  var countText = document.getElementById('countText');
+  var continueBtn = document.getElementById('continueBtn');
+  var ringFg = document.getElementById('ringFg');
+
+  if (!token || !bot) {
+    app.innerHTML = '<h1>Link tidak valid</h1><p class="error">Buka halaman ini lewat link resmi dari bot Telegram, bukan diakses langsung.</p>';
+    return;
+  }
+
+  var deepLink = 'https://t.me/' + encodeURIComponent(bot) + '?start=verify_' + encodeURIComponent(token);
+
+  var radius = 60;
+  var circumference = 2 * Math.PI * radius;
+  ringFg.style.strokeDasharray = circumference;
+  ringFg.style.strokeDashoffset = 0;
+
+  var remaining = wait;
+  countText.textContent = remaining;
+  statusText.textContent = 'Mohon tunggu, jangan tutup halaman ini...';
+
+  var timer = setInterval(function () {
+    remaining -= 1;
+    if (remaining < 0) remaining = 0;
+    countText.textContent = remaining;
+    var progress = (wait - remaining) / wait;
+    ringFg.style.strokeDashoffset = circumference * progress;
+
+    if (remaining <= 0) {
+      clearInterval(timer);
+      countText.textContent = '✓';
+      statusText.textContent = 'Selesai! Mengarahkan ke Telegram...';
+      continueBtn.href = deepLink;
+      continueBtn.classList.add('ready');
+      setTimeout(function () {
+        window.location.href = deepLink;
+      }, 600);
+    }
+  }, 1000);
+})();
+</script>
+
+</body>
+</html>
